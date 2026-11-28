@@ -96,13 +96,17 @@ export const GET: RequestHandler = async ({ url }) => {
 			const backdropTags = item.BackdropImageTags as string[] | undefined;
 			const parentBackdropTags = item.ParentBackdropImageTags as string[] | undefined;
 			const primaryTag = imageTags?.Primary;
-			const backdropTag = backdropTags?.[0] || parentBackdropTags?.[0];
+			// Episodes have no backdrop of their own: the parent tag belongs to the series, so ask the series for it
+			const parentBackdropId = item.ParentBackdropItemId as string | undefined;
+			const [backdropId, backdropTag] = backdropTags?.[0]
+				? [id, backdropTags[0]]
+				: parentBackdropId && parentBackdropTags?.[0] ? [parentBackdropId, parentBackdropTags[0]] : [id, undefined];
 
 			let imageUrl: string | undefined;
 			let backdropUrl: string | undefined;
 
 			if (backdropTag) {
-				backdropUrl = buildImageUrl(baseUrl, id, 'Backdrop', backdropTag);
+				backdropUrl = buildImageUrl(baseUrl, backdropId, 'Backdrop', backdropTag);
 			}
 			if (primaryTag) {
 				imageUrl = buildImageUrl(baseUrl, id, 'Primary', primaryTag);
