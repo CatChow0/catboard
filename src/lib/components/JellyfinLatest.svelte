@@ -156,8 +156,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+		overflow-x: hidden;
 		overflow-y: auto;
 		flex: 1;
+		min-height: 0;
 	}
 
 	.jellyfin-tile.compact .jellyfin-list {
@@ -176,11 +178,14 @@
 		flex: 1;
 		display: flex;
 		align-items: flex-end;
-		transition: transform var(--anim) ease;
+		/* An outline, not a scale: scaling overflowed the list and brought up a horizontal scrollbar. */
+		outline: 1px solid transparent;
+		outline-offset: -1px;
+		transition: outline-color var(--anim) ease;
 	}
 
 	.jellyfin-card:hover {
-		transform: scale(1.01);
+		outline-color: var(--accent);
 	}
 
 	.jellyfin-card.no-image {
@@ -254,7 +259,7 @@
 		line-height: 1.3;
 		display: -webkit-box;
 		line-clamp: 2;
-			-webkit-line-clamp: 2;
+		-webkit-line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}

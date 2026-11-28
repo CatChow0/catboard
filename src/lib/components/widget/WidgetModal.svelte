@@ -17,10 +17,17 @@
 	// Focus the overlay so Escape closes the modal without a click first.
 	let overlay = $state<HTMLDivElement>();
 	$effect(() => overlay?.focus({ preventScroll: true }));
+
+	// A widget inside a group sits under a scrolling, masked or blurred ancestor that traps
+	// position: fixed; move the overlay up to the themed root so it covers the page.
+	function portal(node: HTMLElement) {
+		(document.querySelector('.cb-root') ?? document.body).appendChild(node);
+		return () => node.remove();
+	}
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-<div bind:this={overlay} class="wm-overlay modal-overlay" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onclick={onclose} onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
+<div bind:this={overlay} {@attach portal} class="wm-overlay modal-overlay" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onclick={onclose} onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose()}>
 	<!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
 	<div class="wm modal" role="presentation" onclick={(e) => e.stopPropagation()}>
 		<div class="wm-header">

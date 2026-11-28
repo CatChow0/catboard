@@ -162,10 +162,13 @@ input, select, textarea {
 
 ::-webkit-scrollbar {
 	width: 6px;
+	height: 6px;
 }
 
-::-webkit-scrollbar-track {
-	background: var(--bg-primary);
+/* Transparent so scrollbars inside cards do not draw a dark stripe over them. */
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+	background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {

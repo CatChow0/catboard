@@ -269,6 +269,19 @@
 		cursor: grabbing;
 	}
 
+	/* A scrolling group clips what sticks out, so the edit buttons of its tiles (at -8px) move inside the corners. */
+	.group-scroll:is(.scroll-v, .scroll-h) .child-wrapper :global(:is(.btn-delete, .btn-edit, .eb)) {
+		left: 4px;
+	}
+
+	.group-scroll:is(.scroll-v, .scroll-h) .child-wrapper :global(:is(.btn-delete, .eb-delete)) {
+		top: 4px;
+	}
+
+	.group-scroll:is(.scroll-v, .scroll-h) .child-wrapper :global(:is(.btn-edit, .eb-edit)) {
+		bottom: 4px;
+	}
+
 	.child-wrapper.selected {
 		outline: 3px solid var(--accent);
 		outline-offset: -3px;
