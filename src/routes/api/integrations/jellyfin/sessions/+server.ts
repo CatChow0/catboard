@@ -47,7 +47,7 @@ export const GET: RequestHandler = async () => {
 	if (!conn?.url || !conn?.apiKey) return apiError(404, 'errors.notSetUp', { name: 'Jellyfin' });
 	try {
 		const res = await fetch(`${normalizeUrl(conn.url)}/Sessions?activeWithinSeconds=960`, {
-			headers: { 'X-Emby-Token': conn.apiKey, Accept: 'application/json' },
+			headers: { Authorization: `MediaBrowser Token="${conn.apiKey}"`, Accept: 'application/json' },
 			signal: AbortSignal.timeout(10000)
 		});
 		if (!res.ok) return apiError(502, 'errors.answeredHttp', { name: 'Jellyfin', status: res.status });

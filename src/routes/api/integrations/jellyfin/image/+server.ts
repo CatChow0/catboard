@@ -24,7 +24,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	if (tag) q.set('tag', tag);
 	try {
 		const res = await fetch(`${normalizeUrl(conn.url)}/Items/${item}/Images/${type}?${q}`, {
-			headers: conn.apiKey ? { 'X-Emby-Token': conn.apiKey } : {},
+			headers: conn.apiKey ? { Authorization: `MediaBrowser Token="${conn.apiKey}"` } : {},
 			signal: AbortSignal.timeout(10000)
 		});
 		if (!res.ok || !res.body) return new Response(null, { status: res.status === 404 ? 404 : 502 });

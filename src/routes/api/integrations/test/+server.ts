@@ -110,7 +110,7 @@ async function run(key: IntegrationKey, v: Values): Promise<Result> {
 		case 'lidarr':
 			return testArr(v, 'Lidarr', 'v1');
 		case 'jellyfin': {
-			const res = await get(`${normalizeUrl(url)}/System/Info`, { 'X-Emby-Token': v.apiKey ?? '' });
+			const res = await get(`${normalizeUrl(url)}/System/Info`, { Authorization: `MediaBrowser Token="${v.apiKey ?? ''}"` });
 			if (!res.ok) return httpError(res, 'Jellyfin');
 			const body = await res.json().catch(() => null);
 			return { ok: true, message: `${body?.ServerName || 'Jellyfin'} ${body?.Version ?? ''}`.trim() };

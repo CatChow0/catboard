@@ -17,7 +17,7 @@ function buildImageUrl(_baseUrl: string, itemId: string, imageType: 'Backdrop' |
 async function getJellyfinUserId(baseUrl: string, apiKey: string): Promise<string | null> {
 	try {
 		const res = await fetch(`${baseUrl}/Users`, {
-			headers: { 'X-Emby-Token': apiKey, Accept: 'application/json' },
+			headers: { Authorization: `MediaBrowser Token="${apiKey}"`, Accept: 'application/json' },
 			signal: AbortSignal.timeout(10000)
 		});
 		if (!res.ok) return null;
@@ -78,7 +78,7 @@ export const GET: RequestHandler = async ({ url }) => {
 		const res = await fetch(
 			`${baseUrl}/Users/${userId}/Items/Latest?Limit=${limit}&Fields=PrimaryImageAspectRatio,Overview,DateCreated,Type,PremiereDate,ImageTags,BackdropImageTags`,
 			{
-				headers: { 'X-Emby-Token': apiKey, Accept: 'application/json' },
+				headers: { Authorization: `MediaBrowser Token="${apiKey}"`, Accept: 'application/json' },
 				signal: AbortSignal.timeout(15000)
 			}
 		);
