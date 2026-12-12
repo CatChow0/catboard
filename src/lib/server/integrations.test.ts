@@ -10,6 +10,7 @@ import { summary as immichSummary, isAssetId, type ImmichConn } from './immich';
 import { parseSearch, overview as nextcloudOverview, nextcloudConnOf } from './nextcloud';
 import { overview as giteaOverview, giteaConnOf } from './gitea';
 import { fetchDeezerReleases } from './deezer';
+import { lssConnOf, status as lssStatus, applySetting, action as lssAction } from './lss';
 
 vi.mock('$lib/server/config', () => ({ getIntegrations: async () => ({}) }));
 afterEach(() => vi.unstubAllGlobals());
@@ -342,6 +343,66 @@ describe('gitea', () => {
 		await expect(giteaOverview(conn, { repos: 0, issues: 0 })).rejects.toThrow('refused the access token');
 		fakeFetch([[/./, () => new Response('', { status: 403 })]]);
 		await expect(giteaOverview(conn, { repos: 0, issues: 0 })).rejects.toMatchObject({ code: 'errors.giteaScope' });
+	});
+});
+
+// --- LSS (llama.cpp server) ---------------------------------------------------------
+describe('lss', () => {
+	const conn = lssConnOf({ url: 'http://lss:8082/', apiToken: 'tok' });
+	const raw = {
+		pid: 42, ready: true, modelName: 'Qwen', modelPath: '/models/q.gguf', ctx: '65536', kv: 'q8_0', ngram: false,
+		models: [{ name: 'Qwen', path: '/models/q.gguf', sizeGB: 13.2 }, { name: 'Small', path: '/models/s.gguf', sizeGB: 4 }],
+		ctxPresets: [{ value: 32768, short: '32K', fits: true, suggested: true }, { value: 65536, short: '64K', fits: false }],
+		kvTypes: [{ name: 'f16', suggestedCtx: '48K' }, { name: 'q8_0', suggestedCtx: '96K' }],
+		moe: { available: true, mode: 'n', value: 3, autoText: 'x', allVramGB: 5, allFits: true, presets: [{ n: 3, vramGB: 4, fits: true }], cache: [{ mib: 1024, vramGB: 5.5, fits: false }] },
+		engram: { available: false }, vision: { available: true, enabled: true, sizeGB: 0.8 }, mtp: { available: true, depth: 0 },
+		memory: { ramUsedMiB: 2048, ramTotalMiB: 32768, vramUsedMiB: 5000, vramTotalMiB: 6144 }
+	};
+
+	it('maps the state, memory and settings the widget offers', async () => {
+		const { calls } = fakeFetch([['/api/status', () => json(raw)]]);
+		const data = await lssStatus(conn);
+		expect(data).toMatchObject({ state: 'loaded', model: 'Qwen', memory: { ramUsedMiB: 2048, vramTotalMiB: 6144 } });
+		expect(data.settings.map((s) => [s.id, s.current])).toEqual([['model', '/models/q.gguf'], ['ctx', '65536'], ['kv', 'q8_0'], ['moe', 'n:3'], ['vision', 'on'], ['mtp', 'off'], ['ngram', 'off']]);
+		expect(data.settings.find((s) => s.id === 'moe')!.options.map((o) => o.value)).toEqual(['auto', 'all', 'cache:1024', 'n:3']);
+		expect(calls[0]).toMatchObject({ url: 'http://lss:8082/api/status', headers: { authorization: 'Bearer tok' } });
+	});
+
+	it('tells loading and stopped apart, without memory when stopped', async () => {
+		fakeFetch([['/api/status', () => json({ ...raw, ready: false })]]);
+		expect((await lssStatus(conn)).state).toBe('loading');
+		fakeFetch([['/api/status', () => json({ ...raw, pid: null })]]);
+		expect(await lssStatus(conn)).toMatchObject({ state: 'stopped', memory: null });
+	});
+
+	it('sends each setting to the right LSS route, only offered values', async () => {
+		const { calls } = fakeFetch([['/api/status', () => json(raw)], [/POST /, () => json({ ok: true })]]);
+		await applySetting(conn, 'model', '/models/s.gguf');
+		await applySetting(conn, 'ctx', '32768');
+		await applySetting(conn, 'moe', 'cache:1024');
+		await applySetting(conn, 'moe', 'n:3');
+		await applySetting(conn, 'moe', 'auto');
+		await applySetting(conn, 'mtp', '2');
+		const posts = calls.filter((c) => c.method === 'POST').map((c) => [new URL(c.url).pathname, JSON.parse(c.body!)]);
+		expect(posts).toEqual([
+			['/api/model', { path: '/models/s.gguf' }],
+			['/api/set', { arg: 'ctx-size', value: '32768' }],
+			['/api/set', { arg: 'moe-cache-mib', value: '1024' }],
+			['/api/set', { arg: 'moe', value: '3' }],
+			['/api/set', { arg: 'moe', value: 'auto' }],
+			['/api/set', { arg: 'mtp', value: '2' }]
+		]);
+		await expect(applySetting(conn, 'model', '/etc/passwd')).rejects.toMatchObject({ code: 'errors.lssBadSetting' });
+		await expect(applySetting(conn, 'slot-save-path', '/tmp')).rejects.toMatchObject({ code: 'errors.lssBadSetting' });
+		await expect(applySetting(conn, 'engram', 'ram')).rejects.toMatchObject({ code: 'errors.lssBadSetting' });
+	});
+
+	it('posts actions with a JSON body and explains a refused token', async () => {
+		const { calls } = fakeFetch([[/POST .*\/api\/stop$/, () => json({ ok: true })]]);
+		await lssAction(conn, 'stop');
+		expect(calls[0]).toMatchObject({ method: 'POST', body: '{}' });
+		fakeFetch([[/./, () => new Response('', { status: 401 })]]);
+		await expect(lssStatus(conn)).rejects.toMatchObject({ code: 'errors.lssAuth' });
 	});
 });
 

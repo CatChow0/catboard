@@ -26,7 +26,8 @@ export const WIDGET_NAMES: Record<string, string[]> = {
 	portainer: ['Portainer', 'stacks', 'containers'],
 	immich: ['Immich', 'photos'],
 	nextcloud: ['Nextcloud', 'files', 'cloud'],
-	gitea: ['Gitea', 'Forgejo', 'git', 'repositories', 'issues']
+	gitea: ['Gitea', 'Forgejo', 'git', 'repositories', 'issues'],
+	lss: ['LSS', 'llama.cpp', 'llm', 'ai', 'model', 'gpu']
 };
 
 /** What a tile is called: service name, group / note title, or the widget name. */

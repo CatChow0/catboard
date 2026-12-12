@@ -59,7 +59,8 @@ await post('/api/integrations', {
 	immich: { url: mocks.immich.url, apiKey: TOKENS.immich.adminKey },
 	nextcloud: { url: mocks.nextcloud.url, ...TOKENS.nextcloud },
 	gitea: { url: mocks.gitea.url, ...TOKENS.gitea },
-	deezer: { url: mocks.deezer.url, ...TOKENS.deezer }
+	deezer: { url: mocks.deezer.url, ...TOKENS.deezer },
+	lss: { url: mocks.lss.url, ...TOKENS.lss }
 }, cookie, 'PUT');
 await post('/api/services', { name: 'Grafana', url: mocks.status.url + '/grafana', description: 'Dashboards', statusCheck: { enabled: true, method: 'HEAD' } }, cookie);
 

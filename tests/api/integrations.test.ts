@@ -13,7 +13,7 @@ beforeAll(async () => {
 	admin = await client('admin');
 });
 afterAll(async () => {
-	await admin.put('/api/integrations', { jenkins: null, immich: null, proxmox: null, spoolman: null });
+	await admin.put('/api/integrations', { jenkins: null, immich: null, proxmox: null, spoolman: null, lss: null });
 	await mocks.close();
 });
 
@@ -29,11 +29,13 @@ describe('storage', () => {
 	it('plain users see the connections without their secrets', async () => {
 		await admin.put('/api/integrations', {
 			immich: { url: 'http://immich', apiKey: 'k' },
+			lss: { url: 'http://lss:8082', apiToken: 'lss-secret-0123456789' },
 			proxmox: { clusters: [{ id: 'c1', name: 'Lab', url: 'https://pve', tokenId: 'a@pve!b', tokenSecret: 'shh' }] }
 		});
 		const cfg = (await (await client('user')).get('/api/integrations')).body;
 		expect(cfg.jenkins).toMatchObject({ url: 'http://j', username: 'u', apiToken: '' });
 		expect(cfg.immich.apiKey).toBe('');
+		expect(cfg.lss.apiToken).toBe('');
 		expect(cfg.proxmox.clusters[0]).toMatchObject({ name: 'Lab', tokenId: 'a@pve!b', tokenSecret: '' });
 	});
 });
@@ -41,6 +43,12 @@ describe('storage', () => {
 describe('test connection', () => {
 	it('asks for a full URL', async () => {
 		expect((await test('spoolman', { url: 'spoolman:7912' })).message).toMatch(/full URL/);
+	});
+
+	it('LSS: model name, token missing or refused', async () => {
+		expect(await test('lss', { url: mocks.lss.url, ...TOKENS.lss })).toMatchObject({ ok: true, message: 'LSS answered, model Qwen4-35B' });
+		expect((await test('lss', { url: mocks.lss.url })).message).toMatch(/access token/);
+		expect(await test('lss', { url: mocks.lss.url, apiToken: 'wrong-token-0000000' })).toMatchObject({ ok: false, message: 'LSS refused the API token' });
 	});
 
 	it('Jenkins: version, wrong token', async () => {

@@ -5,7 +5,7 @@
 // `prepare` (defaults filled in so inputs can bind), and `normalize` turns the
 // draft back into the stored config (clamped, defaults left out).
 import type { Component } from 'svelte';
-import type { DashboardItem, IntegrationsConfig, NavbarItem, StackerSections } from '$lib/types';
+import type { DashboardItem, IntegrationsConfig, LssSections, NavbarItem, StackerSections } from '$lib/types';
 import type { GlyphName } from './glyphs';
 import { isConfigured, type IntegrationKey } from '$lib/integrations/registry';
 import { tr } from '$lib/i18n';
@@ -34,6 +34,7 @@ import PortainerSettings from '$lib/components/widget-settings/PortainerSettings
 import ImmichSettings from '$lib/components/widget-settings/ImmichSettings.svelte';
 import NextcloudSettings from '$lib/components/widget-settings/NextcloudSettings.svelte';
 import GiteaSettings from '$lib/components/widget-settings/GiteaSettings.svelte';
+import LssSettings from '$lib/components/widget-settings/LssSettings.svelte';
 
 export type WidgetTarget = 'grid' | 'navbar';
 export type WidgetCategory = 'Basics' | 'System' | 'Monitoring' | 'Virtualisation' | 'Media' | 'Downloads' | 'Files' | 'Development' | '3D printing' | 'Network';
@@ -72,6 +73,7 @@ const clamp = (v: unknown, min: number, max: number, fallback: number) => {
 	return Number.isFinite(n) && v !== '' && v != null ? Math.min(max, Math.max(min, n)) : fallback;
 };
 const ALL_SECTIONS: StackerSections = { cpu: true, memory: true, gpu: true, disk: true, network: true };
+const LSS_SECTIONS: LssSections = { status: true, memory: true, details: true, actions: true, menu: true };
 const ARR = ['radarr', 'sonarr', 'lidarr', 'deezer'] as const;
 /** Release sources of the calendar and new releases: the saved choice, else every configured one. */
 const arrSources = (c: Cfg | undefined, conn: IntegrationsConfig) =>
@@ -439,6 +441,18 @@ export const WIDGETS: WidgetDef[] = [
 		settings: GiteaSettings,
 		prepare: (c) => ({ repos: c?.repos ?? 5, issues: c?.issues ?? 5 }),
 		normalize: (d) => ({ repos: clamp(d.repos, 0, 20, 5), issues: clamp(d.issues, 0, 20, 5) })
+	},
+	{
+		id: 'lss',
+		name: 'LSS (llama.cpp)',
+		description: 'Loaded model, VRAM and RAM used, start / stop and settings',
+		icon: 'cpu',
+		category: 'Development',
+		integrations: ['lss'],
+		grid: { type: 'lss', colSpan: 4, rowSpan: 3, minColSpan: 2 },
+		settings: LssSettings,
+		prepare: (c) => ({ sections: { ...LSS_SECTIONS, ...c?.sections } }),
+		normalize: (d) => ({ sections: Object.fromEntries(Object.keys(LSS_SECTIONS).map((k) => [k, d.sections?.[k] !== false])) })
 	},
 	{
 		id: 'jenkins',

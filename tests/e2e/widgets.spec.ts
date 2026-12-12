@@ -116,3 +116,39 @@ test('Deezer releases appear in New releases and the calendar', async ({ page })
 	await expect(releases.getByText('Guest Spot')).toHaveCount(0);
 	await expect(page.locator('.cb-item-calendar .entry-dot').first()).toBeVisible();
 });
+
+test('LSS: model, memory bars, settings menu, stop with confirmation then start', async ({ page }) => {
+	await setDashboard(page, [tile('l', 'lss', 0, 0, 4, 3)]);
+	await page.goto('/');
+	const w = page.locator('.cb-item-lss');
+	await expect(w.locator('.lss-title')).toHaveText('Qwen4-35B');
+	await expect(w.locator('.lss-state')).toHaveText('Loaded');
+	await expect(w.locator('.lss-bar-row')).toHaveCount(2);
+	await expect(w.locator('.lss-bar-row').first()).toContainText('5.3 / 6.0 GB');
+	await expect(w.locator('.lss-chip', { hasText: 'Context' })).toContainText('64K');
+
+	await w.locator('.lss-menu-btn').click();
+	await page.locator('.cm-item', { hasText: 'KV cache' }).click();
+	await page.locator('.cm-item', { hasText: 'f16' }).click();
+	await expect(w.locator('.lss-msg.warn')).toHaveText('Restart to apply the new settings');
+
+	await w.getByRole('button', { name: 'Stop' }).click();
+	await page.locator('.wm-save').click();
+	await expect(w.locator('.lss-state')).toHaveText('Not loaded');
+	await w.getByRole('button', { name: 'Start' }).click();
+	await expect(w.locator('.lss-state')).toHaveText('Loaded');
+});
+
+test('LSS: unchecked sections and small tiles hide their parts', async ({ page }) => {
+	await setDashboard(page, [
+		tile('small', 'lss', 0, 0, 2, 1),
+		tile('nomem', 'lss', 4, 0, 4, 3, { sections: { memory: false, menu: false } })
+	]);
+	await page.goto('/');
+	const small = page.locator('.cb-item-lss').first();
+	await expect(small.locator('.lss-title')).toHaveText('Qwen4-35B');
+	await expect(small.locator('.lss-bar-row, .lss-actions, .lss-menu-btn, .lss-details')).toHaveCount(0);
+	const nomem = page.locator('.cb-item-lss').nth(1);
+	await expect(nomem.locator('.lss-actions')).toBeVisible();
+	await expect(nomem.locator('.lss-bar-row, .lss-menu-btn')).toHaveCount(0);
+});

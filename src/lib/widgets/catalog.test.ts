@@ -92,3 +92,18 @@ describe('missingConnections', () => {
 		expect(missingConnections(widgetForType('clock')!, {})).toEqual([]);
 	});
 });
+
+describe('LSS widget sections', () => {
+	const lss = WIDGETS.find((w) => w.id === 'lss')!;
+	it('starts with every section and saves the unchecked ones', () => {
+		const draft = lss.prepare!(undefined, 'grid', {});
+		expect(draft.sections).toEqual({ status: true, memory: true, details: true, actions: true, menu: true });
+		draft.sections.menu = false;
+		expect(lss.normalize!(draft, 'grid')).toEqual({ sections: { status: true, memory: true, details: true, actions: true, menu: false } });
+		expect(lss.prepare!({ sections: { actions: false } }, 'grid', {}).sections.actions).toBe(false);
+	});
+	it('is a dashboard widget only', () => {
+		expect(lss.grid?.type).toBe('lss');
+		expect(lss.navbar).toBeUndefined();
+	});
+});

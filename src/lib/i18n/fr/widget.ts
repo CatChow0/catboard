@@ -34,4 +34,5 @@ export const widget = {
 	'widget.lblRequests': 'le widget des demandes',
 	'widget.lblSpoolman': 'le widget Spoolman',
 	'widget.lblGitea': 'le widget Gitea',
+	'widget.lblLss': 'le widget LSS',
 } satisfies Partial<Dict>;

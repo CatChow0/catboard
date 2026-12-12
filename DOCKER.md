@@ -365,6 +365,12 @@ Server info needs a Nextcloud admin account and the **Monitoring** (serverinfo) 
 2. In **Settings > Integrations > Gitea / Forgejo**, enter the URL and the token
 3. Add a **Gitea / Forgejo** widget
 
+### LSS (llama.cpp)
+
+1. Put CatBoard on the same Docker network as the `lss` container
+2. In **Settings > Integrations > LSS**, enter `http://lss:8082` and the container's `LSS_API_TOKEN`
+3. Add an **LSS** widget (start, stop and settings are for admins)
+
 ### Uptime Kuma
 
 To connect CatBoard to an Uptime Kuma instance:

@@ -34,4 +34,5 @@ export const widget = {
 	'widget.lblRequests': 'requests widget',
 	'widget.lblSpoolman': 'Spoolman widget',
 	'widget.lblGitea': 'Gitea widget',
+	'widget.lblLss': 'LSS widget',
 } satisfies Record<string, Entry>;

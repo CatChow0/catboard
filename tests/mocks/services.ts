@@ -15,7 +15,8 @@ export const TOKENS = {
 	immich: { adminKey: 'immich-admin', userKey: 'immich-user' },
 	nextcloud: { username: 'ann', appPassword: 'nc-app-pass' },
 	gitea: { apiToken: 'gitea-token' },
-	deezer: { apiToken: 'dz-token' }
+	deezer: { apiToken: 'dz-token' },
+	lss: { apiToken: 'lss-token-0123456789' }
 };
 
 type Req = http.IncomingMessage & { body: Buffer };
@@ -295,6 +296,47 @@ export function deezerMock(port?: number) {
 	}, { port }).then((m) => Object.assign(m, { addRelease: (title: string) => releases.push(rel(String(950 + releases.length), day(-1), { title })) }));
 }
 
+// --- LSS (llama.cpp server control API) -----------------------------------------
+/** A loaded model on a 6 GB card; start/stop/model/set change the state like the real API. */
+export function lssMock(port?: number) {
+	const state = {
+		pid: 88 as number | null, modelName: 'Qwen4-35B', modelPath: '/models/qwen4.gguf', ctx: '65536', kv: 'q8_0', ngram: true,
+		set: [] as { arg: string; value: string }[]
+	};
+	const models = [{ name: 'Qwen4-35B', path: '/models/qwen4.gguf', sizeGB: 13.2 }, { name: 'Gemma-12B', path: '/models/gemma.gguf', sizeGB: 7.1 }];
+	return serve((req, res, url) => {
+		if (req.headers.authorization !== `Bearer ${TOKENS.lss.apiToken}`) return send(res, 401, { error: 'unauthorized' });
+		const body = req.body.length ? JSON.parse(req.body.toString()) : null;
+		if (req.method === 'POST' && body === null) return send(res, 411, 'Length Required');
+		if (url.pathname === '/api/status') {
+			return send(res, 200, {
+				pid: state.pid, ready: !!state.pid, modelName: state.modelName, modelPath: state.modelPath, models, ctx: state.ctx, kv: state.kv, ngram: state.ngram,
+				ctxPresets: [{ value: 32768, short: '32K', fits: true, suggested: true }, { value: 65536, short: '64K', fits: true }, { value: 131072, short: '128K', fits: false }],
+				kvTypes: [{ name: 'f16', suggestedCtx: '48K' }, { name: 'q8_0', suggestedCtx: '96K' }, { name: 'q4_0', suggestedCtx: '192K' }],
+				moe: { available: true, mode: 'auto', value: 0, autoText: '41 layers in RAM', allVramGB: 5.1, allFits: true, presets: [{ n: 20, vramGB: 5.8, fits: true }] },
+				engram: { available: false }, vision: { available: true, enabled: true, sizeGB: 0.8 }, mtp: { available: true, depth: 2 },
+				memory: state.pid ? { ramUsedMiB: 13387, ramTotalMiB: 32010, vramUsedMiB: 5438, vramTotalMiB: 6144 } : null
+			});
+		}
+		if (req.method !== 'POST') return send(res, 404, { error: 'route inconnue' });
+		if (url.pathname === '/api/start' || url.pathname === '/api/restart') { state.pid = 99; return send(res, 202, { accepted: true }); }
+		if (url.pathname === '/api/stop') { state.pid = null; return send(res, 200, { ok: true, output: '' }); }
+		if (url.pathname === '/api/model') {
+			const m = models.find((x) => x.path === body.path);
+			if (!m) return send(res, 400, { error: 'path' });
+			Object.assign(state, { modelName: m.name, modelPath: m.path });
+			return send(res, 200, { ok: true, output: '' });
+		}
+		if (url.pathname === '/api/set') {
+			state.set.push(body);
+			if (body.arg === 'ctx-size') state.ctx = body.value;
+			if (body.arg === 'cache-type') state.kv = body.value;
+			return send(res, 200, { ok: true, output: '' });
+		}
+		return send(res, 404, { error: 'route inconnue' });
+	}, { port }).then((m) => Object.assign(m, { state }));
+}
+
 // --- Status target --------------------------------------------------------------
 /** Counts HEAD probes per path (other requests, like icon lookups, are not counted); /down/* answers 500. Slow enough to overlap concurrent checks. */
 export function statusTarget(port?: number) {
@@ -307,8 +349,8 @@ export function statusTarget(port?: number) {
 	}, { port }).then((m) => Object.assign(m, { hits }));
 }
 
-export async function startAll(ports: Partial<Record<'jenkins' | 'psitransfer' | 'proxmox' | 'portainer' | 'immich' | 'nextcloud' | 'gitea' | 'deezer' | 'status', number>> = {}) {
-	const [jenkins, psitransfer, proxmox, portainer, immich, nextcloud, gitea, deezer, status] = await Promise.all([
+export async function startAll(ports: Partial<Record<'jenkins' | 'psitransfer' | 'proxmox' | 'portainer' | 'immich' | 'nextcloud' | 'gitea' | 'deezer' | 'lss' | 'status', number>> = {}) {
+	const [jenkins, psitransfer, proxmox, portainer, immich, nextcloud, gitea, deezer, lss, status] = await Promise.all([
 		jenkinsMock(ports.jenkins),
 		psitransferMock(ports.psitransfer),
 		proxmoxMock(ports.proxmox),
@@ -317,8 +359,9 @@ export async function startAll(ports: Partial<Record<'jenkins' | 'psitransfer' |
 		nextcloudMock(ports.nextcloud),
 		giteaMock(ports.gitea),
 		deezerMock(ports.deezer),
+		lssMock(ports.lss),
 		statusTarget(ports.status)
 	]);
-	const all = { jenkins, psitransfer, proxmox, portainer, immich, nextcloud, gitea, deezer, status };
+	const all = { jenkins, psitransfer, proxmox, portainer, immich, nextcloud, gitea, deezer, lss, status };
 	return { ...all, close: () => Promise.all(Object.values(all).map((m) => m.close())) };
 }

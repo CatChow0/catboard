@@ -32,7 +32,8 @@ A self-hosted, customizable dashboard for managing and monitoring your homelab s
 - **Immich integration** -- Photo, video and storage counts and the latest photos (thumbnails proxied by CatBoard)
 - **Nextcloud integration** -- Storage quota, server info and the latest modified files
 - **Gitea / Forgejo integration** -- Recently updated repositories and the open issues and pull requests, with their totals
-- **Integrations system** -- Extensible integration framework for connecting external services (Uptime Kuma, Docker, AdGuard Home, Radarr, Sonarr, Lidarr, Jellyfin, Jellyseerr/Overseerr, qBittorrent, Spoolman, Elegoo CC2, Stacker, PsiTransfer, Jenkins, Proxmox VE, Portainer, Immich, Nextcloud, Gitea/Forgejo, Deezer to Navidrome)
+- **LSS (llama.cpp) integration** -- Loaded model and state, VRAM and RAM used by llama.cpp, start / stop / restart and a settings menu (model, context, KV cache, MoE, vision, MTP, n-gram) for admins; each part can be turned off and hides on small tiles
+- **Integrations system** -- Extensible integration framework for connecting external services (Uptime Kuma, Docker, AdGuard Home, Radarr, Sonarr, Lidarr, Jellyfin, Jellyseerr/Overseerr, qBittorrent, Spoolman, Elegoo CC2, Stacker, PsiTransfer, Jenkins, Proxmox VE, Portainer, Immich, Nextcloud, Gitea/Forgejo, Deezer to Navidrome, LSS)
 - **Export & Import** -- Backup and restore your dashboard configuration selectively (services, layout, settings, integrations)
 - **Version check** -- Automatic Docker Hub update check with visual notification
 - **Multi-user auth** -- Admin setup on first run, role-based access (admin, mini-admin, user), per-user settings, a choice of who may edit the shared dashboards, and a limit on failed login attempts
@@ -82,7 +83,7 @@ The server listens on port 3000 by default (configurable via the `PORT` environm
 |---|---|---|
 | `npm run check` | TypeScript, Svelte types and accessibility (must report 0 errors and 0 warnings) | whole project |
 | `npm test` | Unit tests (Vitest): grid engine, search, Markdown escaping, themes and theme files, integration registry, widget catalog (every widget has a loader and a stable config), secret masking, status checks, integration clients with a fake `fetch` | `src/**/*.test.ts`, next to the code |
-| `npm run test:api` | API tests: the built app runs on a free port with an empty temporary config (admin + plain user created), routes are called like the widgets do, against fake Jenkins, PsiTransfer, Proxmox (HTTPS, self-signed), Portainer, Immich, Nextcloud, Gitea and Deezer to Navidrome servers. Needs `npm run build` first | `tests/api/` |
+| `npm run test:api` | API tests: the built app runs on a free port with an empty temporary config (admin + plain user created), routes are called like the widgets do, against fake Jenkins, PsiTransfer, Proxmox (HTTPS, self-signed), Portainer, Immich, Nextcloud, Gitea, Deezer to Navidrome and LSS servers. Needs `npm run build` first | `tests/api/` |
 | `npm run test:e2e` | Browser tests (Playwright, Chromium): login, lazy widgets, catalog, appearance and custom CSS, theme files, integration widgets, phone layout. Needs `npm run build` and `npx playwright install chromium` once | `tests/e2e/` |
 | `npm run test:all` | All of the above, in order | |
 
@@ -212,6 +213,7 @@ Both group types have a **Content** option in their edit dialog: *Fixed size* (d
 | **Immich** | Photo, video and storage counts (the whole server with an admin key, else the key owner's library) and a grid of the latest photos linking to Immich; options: show the counts, number of photos (0 hides them). Refreshed every 5 min |
 | **Nextcloud** | Storage used and quota, server info (version, active users, files, free space; needs a Nextcloud admin and the Monitoring app) and the latest modified files linking to Nextcloud; options: show the quota, show server info, number of files. Refreshed every 2 min |
 | **Gitea / Forgejo** | Recently updated repositories (private ones marked, open issues + PRs per repository) and the open issues and pull requests of the repositories the token reads, last updated first, with the totals; links open Gitea |
+| **LSS (llama.cpp)** | Model and state (loaded, loading, not loaded), VRAM and RAM used by llama.cpp out of the total, a settings summary, Start / Restart / Stop (stop asks first) and a ⋮ menu to change the model and settings (admins). Sections can be turned off; the buttons and menu need a 3-column tile, the bars 2 rows, the summary 3 rows |
 
 #### Sonarr release languages (animes)
 
@@ -260,6 +262,7 @@ Connections to external services are set up in **Settings > Integrations**: a se
 | **Immich** | URL and API key (Account settings > API keys); optional public URL for the links to photos |
 | **Nextcloud** | URL, username and an app password (Personal settings > Security); optional public URL for the links to files |
 | **Gitea / Forgejo** | URL and an access token (Settings > Applications, read access to user, repository and issue); optional public URL for the header link |
+| **LSS (llama.cpp)** | URL of the container control API (`http://lss:8082`) and its `LSS_API_TOKEN`; the token stays on the CatBoard server |
 | **Deezer to Navidrome** | URL of the deezer-to-navidrome app (e.g. `http://deezer-to-navidrome:8080`) and its API token (app Settings > Sign-in and other apps). After saving, CatBoard shows a **webhook URL** to paste in the app: the app calls it when its release feed or library index changed, and CatBoard keeps the feed cached until then instead of polling the app |
 | **Elegoo printers** | Centauri Carbon 2: name, IP, access code (if set); **Detect** reads the serial number. The printer must be in **LAN Only** mode (Settings > Network) |
 | **AdGuard Home** | URL, username, password |
@@ -365,6 +368,9 @@ After 5 failed logins on an account within 15 minutes, that account must wait 30
 | `POST` | `/api/integrations/deezer/webhook?token=…` | Called by deezer-to-navidrome when its feed or library changed (no session; the token is the secret) |
 | `POST` | `/api/integrations/deezer/webhook-token` | New webhook secret (admin) |
 | `GET` | `/api/integrations/gitea/overview` | Recent repositories, open issues and pull requests with totals (`repos`, `issues`) |
+| `GET` | `/api/integrations/lss/status` | State, memory and settings of the llama.cpp server |
+| `POST` | `/api/integrations/lss/action` | Start, stop or restart the server (`action`; admin) |
+| `POST` | `/api/integrations/lss/config` | Change a setting to an offered value (`id`, `value`; admin), applied at the next start |
 | `GET` | `/api/weather` | Weather data via Open-Meteo |
 | `GET` | `/api/geocode` | Location search via Open-Meteo |
 | `GET` | `/api/version` | Current vs latest Docker image version |

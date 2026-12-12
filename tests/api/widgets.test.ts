@@ -20,11 +20,12 @@ beforeAll(async () => {
 		immich: { url: mocks.immich.url, apiKey: TOKENS.immich.adminKey, publicUrl: 'https://photos.example.com' },
 		nextcloud: { url: mocks.nextcloud.url, ...TOKENS.nextcloud, publicUrl: 'https://cloud.example.com' },
 		gitea: { url: mocks.gitea.url, ...TOKENS.gitea, publicUrl: 'https://git.example.com' },
-		deezer: { url: mocks.deezer.url, ...TOKENS.deezer }
+		deezer: { url: mocks.deezer.url, ...TOKENS.deezer },
+		lss: { url: mocks.lss.url, ...TOKENS.lss }
 	});
 });
 afterAll(async () => {
-	await admin.put('/api/integrations', { jenkins: null, psitransfer: null, proxmox: null, portainer: null, immich: null, nextcloud: null, gitea: null, deezer: null });
+	await admin.put('/api/integrations', { jenkins: null, psitransfer: null, proxmox: null, portainer: null, immich: null, nextcloud: null, gitea: null, deezer: null, lss: null });
 	await mocks.close();
 });
 
@@ -193,6 +194,38 @@ describe('Gitea / Forgejo', () => {
 	it('only asks for what the widget shows', async () => {
 		const data = (await user.get('/api/integrations/gitea/overview?repos=0&issues=0')).body;
 		expect(data).toMatchObject({ repos: [], open: [], counts: null });
+	});
+});
+
+describe('LSS (llama.cpp)', () => {
+	it('gives the state, memory and settings, never the token', async () => {
+		const res = await user.get('/api/integrations/lss/status');
+		expect(res.body).toMatchObject({ state: 'loaded', model: 'Qwen4-35B', memory: { vramUsedMiB: 5438, vramTotalMiB: 6144 } });
+		expect(res.body.settings.map((s: { id: string }) => s.id)).toEqual(['model', 'ctx', 'kv', 'moe', 'vision', 'mtp', 'ngram']);
+		expect(JSON.stringify(res.body)).not.toContain(TOKENS.lss.apiToken);
+	});
+
+	it('plain users cannot start, stop or configure', async () => {
+		expect((await user.post('/api/integrations/lss/action', { action: 'stop' })).status).toBe(403);
+		expect((await user.post('/api/integrations/lss/config', { id: 'ctx', value: '32768' })).status).toBe(403);
+		expect(mocks.lss.state.pid).toBe(88);
+	});
+
+	it('admins stop and start the server', async () => {
+		expect((await admin.post('/api/integrations/lss/action', { action: 'stop' })).status).toBe(200);
+		expect((await user.get('/api/integrations/lss/status')).body).toMatchObject({ state: 'stopped', memory: null });
+		expect((await admin.post('/api/integrations/lss/action', { action: 'start' })).status).toBe(200);
+		expect((await user.get('/api/integrations/lss/status')).body.state).toBe('loaded');
+		expect((await admin.post('/api/integrations/lss/action', { action: 'kill' })).status).toBe(400);
+	});
+
+	it('admins change settings, only to offered values', async () => {
+		expect((await admin.post('/api/integrations/lss/config', { id: 'kv', value: 'q4_0' })).status).toBe(200);
+		expect((await admin.post('/api/integrations/lss/config', { id: 'model', value: '/models/gemma.gguf' })).status).toBe(200);
+		expect((await user.get('/api/integrations/lss/status')).body).toMatchObject({ model: 'Gemma-12B' });
+		expect((await admin.post('/api/integrations/lss/config', { id: 'ctx', value: '999999' })).status).toBe(400);
+		expect((await admin.post('/api/integrations/lss/config', { id: 'slot-save-path', value: '/tmp' })).status).toBe(400);
+		expect(mocks.lss.state.set).toEqual([{ arg: 'cache-type', value: 'q4_0' }]);
 	});
 });
 

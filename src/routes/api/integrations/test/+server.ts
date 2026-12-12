@@ -10,6 +10,7 @@ import { httpFetch, isOn } from '$lib/server/http';
 import { pveConnOf, pve } from '$lib/server/proxmox';
 import { nextcloudConnOf, ocsUser } from '$lib/server/nextcloud';
 import { giteaConnOf, giteaUser } from '$lib/server/gitea';
+import { lssConnOf, status as lssStatus } from '$lib/server/lss';
 import { deezerFeed } from '$lib/server/deezer';
 import { AppError, msg } from '$lib/server/api-error';
 import type { Key, Params } from '$lib/i18n';
@@ -207,6 +208,11 @@ async function run(key: IntegrationKey, v: Values): Promise<Result> {
 			if (!v.apiToken) return { ok: false, ...msg('errors.enterToken') };
 			const user = await giteaUser(conn);
 			return { ok: true, ...msg('test.giteaOk', { version: ver.version, user: user.full_name || user.login || '' }) };
+		}
+		case 'lss': {
+			if (!v.apiToken) return { ok: false, ...msg('errors.enterToken') };
+			const data = await lssStatus(lssConnOf({ url, apiToken: v.apiToken }));
+			return { ok: true, ...msg('test.lssOk', { model: data.model || '-' }) };
 		}
 		case 'elegoo':
 			return testElegoo(v);

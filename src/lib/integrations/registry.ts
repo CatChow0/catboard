@@ -285,6 +285,20 @@ export const INTEGRATIONS: IntegrationDef[] = [
 		help: 'Create a token in Settings > Applications with read access to user, repository and issue. CatBoard only reads.'
 	},
 	{
+		key: 'lss',
+		name: 'LSS (llama.cpp)',
+		description: 'State, memory and control of a llama.cpp server container',
+		icon: 'cpu',
+		category: 'Development',
+		kind: 'single',
+		fields: [
+			{ id: 'url', label: 'URL', type: 'url', placeholder: 'http://lss:8082' },
+			{ id: 'apiToken', label: 'API token', type: 'secret', placeholder: 'LSS_API_TOKEN' }
+		],
+		requiredField: 'url',
+		help: 'The LSS_API_TOKEN of the container (docker/.env). Admins can start, stop and configure the server from the widget.'
+	},
+	{
 		key: 'spoolman',
 		name: 'Spoolman',
 		description: 'Filament spools: available, recently used, running low',

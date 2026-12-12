@@ -160,7 +160,7 @@ export interface UptimeKumaStatusPageData {
 	overallUptime: number;
 }
 
-export type DashboardItem = ProxmoxItem | PortainerItem | ImmichItem | NextcloudItem | GiteaItem | ServiceItem | CollapsibleGroupItem | StandardGroupItem | CalendarItem | ClockItem | WeatherItem | UptimeKumaStatusPageItem | DockerItem | AdGuardHomeItem | AdGuardHomeControlItem | JellyfinLatestItem | ArrReleasesItem | StackerItem | JellyfinNowPlayingItem | JellyseerrRequestsItem | QBittorrentItem | NotesItem | SpoolmanItem | ElegooPrintItem | JenkinsItem | PsiTransferItem;
+export type DashboardItem = ProxmoxItem | PortainerItem | ImmichItem | NextcloudItem | GiteaItem | ServiceItem | CollapsibleGroupItem | StandardGroupItem | CalendarItem | ClockItem | WeatherItem | UptimeKumaStatusPageItem | DockerItem | AdGuardHomeItem | AdGuardHomeControlItem | JellyfinLatestItem | ArrReleasesItem | StackerItem | JellyfinNowPlayingItem | JellyseerrRequestsItem | QBittorrentItem | NotesItem | SpoolmanItem | ElegooPrintItem | JenkinsItem | PsiTransferItem | LssItem;
 
 // --- Weather ---
 
@@ -389,6 +389,8 @@ export interface IntegrationsConfig {
 	nextcloud?: { url: string; publicUrl?: string; username: string; appPassword: string };
 	/** Gitea or Forgejo (same API). */
 	gitea?: { url: string; publicUrl?: string; apiToken: string };
+	/** LSS: control API of a llama.cpp server container. */
+	lss?: { url: string; apiToken: string };
 	/** The deezer-to-navidrome app (release feed of the favorite Deezer artists). */
 	deezer?: { url: string; apiToken?: string; /** Secret of the webhook URL the app calls (made by CatBoard). */ webhookToken?: string };
 }
@@ -1028,4 +1030,61 @@ export interface GiteaData {
 export interface GiteaItem extends DashboardItemBase {
 	type: 'gitea';
 	config?: GiteaConfig;
+}
+
+// --- LSS (llama.cpp server) ---
+
+/** Parts of the LSS widget; each also needs room in the tile. */
+export interface LssSections {
+	status: boolean;
+	memory: boolean;
+	details: boolean;
+	actions: boolean;
+	menu: boolean;
+}
+
+export interface LssConfig {
+	sections?: Partial<LssSections>;
+}
+
+export type LssSettingId = 'model' | 'ctx' | 'kv' | 'moe' | 'engram' | 'vision' | 'mtp' | 'ngram';
+
+/** One choice of a setting; the widget builds its label from these fields. */
+export interface LssOption {
+	value: string;
+	/** Literal label (model name, "64K", "q8_0"). */
+	label?: string;
+	n?: number;
+	vramGB?: number;
+	sizeGB?: number;
+	/** false: does not fit in VRAM. */
+	fits?: boolean;
+	suggested?: boolean;
+	/** Extra text from LSS (suggested context of a KV type, MoE auto split). */
+	note?: string;
+}
+
+export interface LssSetting {
+	id: LssSettingId;
+	current: string;
+	options: LssOption[];
+}
+
+export interface LssMemory {
+	ramUsedMiB: number;
+	ramTotalMiB: number;
+	vramUsedMiB: number | null;
+	vramTotalMiB: number | null;
+}
+
+export interface LssData {
+	state: 'loaded' | 'loading' | 'stopped';
+	model: string;
+	memory: LssMemory | null;
+	settings: LssSetting[];
+}
+
+export interface LssItem extends DashboardItemBase {
+	type: 'lss';
+	config?: LssConfig;
 }
