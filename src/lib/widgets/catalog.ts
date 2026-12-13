@@ -73,7 +73,7 @@ const clamp = (v: unknown, min: number, max: number, fallback: number) => {
 	return Number.isFinite(n) && v !== '' && v != null ? Math.min(max, Math.max(min, n)) : fallback;
 };
 const ALL_SECTIONS: StackerSections = { cpu: true, memory: true, gpu: true, disk: true, network: true };
-const LSS_SECTIONS: LssSections = { status: true, memory: true, details: true, actions: true, menu: true };
+const LSS_SECTIONS: LssSections = { status: true, memory: true, details: true, actions: true, menu: true, activity: true };
 const ARR = ['radarr', 'sonarr', 'lidarr', 'deezer'] as const;
 /** Release sources of the calendar and new releases: the saved choice, else every configured one. */
 const arrSources = (c: Cfg | undefined, conn: IntegrationsConfig) =>
@@ -445,11 +445,11 @@ export const WIDGETS: WidgetDef[] = [
 	{
 		id: 'lss',
 		name: 'LSS (llama.cpp)',
-		description: 'Loaded model, VRAM and RAM used, start / stop and settings',
+		description: 'Loaded model, memory, speed and context gauges, start / stop and settings',
 		icon: 'cpu',
 		category: 'Development',
 		integrations: ['lss'],
-		grid: { type: 'lss', colSpan: 4, rowSpan: 3, minColSpan: 2 },
+		grid: { type: 'lss', colSpan: 4, rowSpan: 4, minColSpan: 2 },
 		settings: LssSettings,
 		prepare: (c) => ({ sections: { ...LSS_SECTIONS, ...c?.sections } }),
 		normalize: (d) => ({ sections: Object.fromEntries(Object.keys(LSS_SECTIONS).map((k) => [k, d.sections?.[k] !== false])) })

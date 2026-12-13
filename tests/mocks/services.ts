@@ -315,7 +315,8 @@ export function lssMock(port?: number) {
 				kvTypes: [{ name: 'f16', suggestedCtx: '48K' }, { name: 'q8_0', suggestedCtx: '96K' }, { name: 'q4_0', suggestedCtx: '192K' }],
 				moe: { available: true, mode: 'auto', value: 0, autoText: '41 layers in RAM', allVramGB: 5.1, allFits: true, presets: [{ n: 20, vramGB: 5.8, fits: true }] },
 				engram: { available: false }, vision: { available: true, enabled: true, sizeGB: 0.8 }, mtp: { available: true, depth: 2 },
-				memory: state.pid ? { ramUsedMiB: 13387, ramTotalMiB: 32010, vramUsedMiB: 5438, vramTotalMiB: 6144 } : null
+				memory: state.pid ? { ramUsedMiB: 13387, ramTotalMiB: 32010, vramUsedMiB: 5438, vramTotalMiB: 6144 } : null,
+				activity: state.pid ? { generating: false, tokensPerSecond: 20.3, ctxUsed: 37000, ctxTotal: 131072, generatedTotal: 84200, readTotal: 1300000 } : null
 			});
 		}
 		if (req.method !== 'POST') return send(res, 404, { error: 'route inconnue' });

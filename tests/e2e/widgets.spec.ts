@@ -152,3 +152,22 @@ test('LSS: unchecked sections and small tiles hide their parts', async ({ page }
 	await expect(nomem.locator('.lss-actions')).toBeVisible();
 	await expect(nomem.locator('.lss-bar-row, .lss-menu-btn')).toHaveCount(0);
 });
+
+test('LSS: the tile grows with its size, 2×2 to 4×4', async ({ page }) => {
+	await setDashboard(page, [tile('s2', 'lss', 0, 0, 2, 2), tile('s3', 'lss', 2, 0, 3, 3), tile('s4', 'lss', 5, 0, 4, 4)]);
+	await page.goto('/');
+	const [s2, s3, s4] = [0, 1, 2].map((i) => page.locator('.cb-item-lss').nth(i));
+	await expect(s2.locator('.lss-bar-row')).toHaveCount(2);
+	await expect(s2.locator('.lss-actions, .lss-menu-btn, .lss-details, .lss-gauges')).toHaveCount(0);
+	await expect(s3.locator('.lss-actions')).toBeVisible();
+	await expect(s3.locator('.lss-menu-btn')).toBeVisible();
+	await expect(s3.locator('.lss-details')).toBeVisible();
+	await expect(s3.locator('.lss-gauges')).toHaveCount(0);
+	await expect(s4.locator('.lss-gauge')).toHaveCount(3);
+	await expect(s4.locator('.lss-gauge.speed .top')).toHaveText('20tok/s');
+	await expect(s4.locator('.lss-gauge.ctx .top')).toHaveText('28%');
+	await expect(s4.locator('.lss-gauge.ctx .bottom')).toHaveText('36.1K/128K');
+	await expect(s4.locator('.lss-gauge.tokens .top')).toHaveText('84.2K');
+	await expect(s4.locator('.lss-gauge.tokens .bottom')).toHaveText('1.3M');
+	await s4.screenshot({ path: 'test-results/lss-4x4.png' });
+});

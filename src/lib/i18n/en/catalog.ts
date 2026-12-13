@@ -131,7 +131,7 @@ export const catalog = {
 	'widgetDef.gitea.desc': 'Recent repositories, open issues and pull requests',
 	'integ.lss.desc': 'State, memory and control of a llama.cpp server container',
 	'integ.lss.help': 'The LSS_API_TOKEN of the container (docker/.env). Admins can start, stop and configure the server from the widget.',
-	'widgetDef.lss.desc': 'Loaded model, VRAM and RAM used, start / stop and settings',
+	'widgetDef.lss.desc': 'Loaded model, memory, speed and context gauges, start / stop and settings',
 	'integ.deezer.desc': 'Recent releases of your favorite Deezer artists, in the calendar and new releases',
 	'integ.deezer.help': "The feed comes from the favorite artists of the Deezer account connected in the app. After saving, copy the webhook URL below into the app: it tells CatBoard when the feed or the library changed, and CatBoard stops asking on its own. Muted artists stay out.",
 } satisfies Record<string, Entry>;

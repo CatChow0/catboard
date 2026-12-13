@@ -200,7 +200,7 @@ describe('Gitea / Forgejo', () => {
 describe('LSS (llama.cpp)', () => {
 	it('gives the state, memory and settings, never the token', async () => {
 		const res = await user.get('/api/integrations/lss/status');
-		expect(res.body).toMatchObject({ state: 'loaded', model: 'Qwen4-35B', memory: { vramUsedMiB: 5438, vramTotalMiB: 6144 } });
+		expect(res.body).toMatchObject({ state: 'loaded', model: 'Qwen4-35B', memory: { vramUsedMiB: 5438, vramTotalMiB: 6144 }, activity: { ctxUsed: 37000, generatedTotal: 84200 } });
 		expect(res.body.settings.map((s: { id: string }) => s.id)).toEqual(['model', 'ctx', 'kv', 'moe', 'vision', 'mtp', 'ngram']);
 		expect(JSON.stringify(res.body)).not.toContain(TOKENS.lss.apiToken);
 	});
@@ -213,7 +213,7 @@ describe('LSS (llama.cpp)', () => {
 
 	it('admins stop and start the server', async () => {
 		expect((await admin.post('/api/integrations/lss/action', { action: 'stop' })).status).toBe(200);
-		expect((await user.get('/api/integrations/lss/status')).body).toMatchObject({ state: 'stopped', memory: null });
+		expect((await user.get('/api/integrations/lss/status')).body).toMatchObject({ state: 'stopped', memory: null, activity: null });
 		expect((await admin.post('/api/integrations/lss/action', { action: 'start' })).status).toBe(200);
 		expect((await user.get('/api/integrations/lss/status')).body.state).toBe('loaded');
 		expect((await admin.post('/api/integrations/lss/action', { action: 'kill' })).status).toBe(400);

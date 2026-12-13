@@ -1041,6 +1041,7 @@ export interface LssSections {
 	details: boolean;
 	actions: boolean;
 	menu: boolean;
+	activity: boolean;
 }
 
 export interface LssConfig {
@@ -1077,10 +1078,22 @@ export interface LssMemory {
 	vramTotalMiB: number | null;
 }
 
+/** Live activity of llama-server (null when not loaded). Totals count since the server started. */
+export interface LssActivity {
+	generating: boolean;
+	/** Live speed while generating, else the average of the last answer. */
+	tokensPerSecond: number | null;
+	ctxUsed: number;
+	ctxTotal: number;
+	generatedTotal: number | null;
+	readTotal: number | null;
+}
+
 export interface LssData {
 	state: 'loaded' | 'loading' | 'stopped';
 	model: string;
 	memory: LssMemory | null;
+	activity: LssActivity | null;
 	settings: LssSetting[];
 }
 

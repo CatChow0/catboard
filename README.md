@@ -32,7 +32,7 @@ A self-hosted, customizable dashboard for managing and monitoring your homelab s
 - **Immich integration** -- Photo, video and storage counts and the latest photos (thumbnails proxied by CatBoard)
 - **Nextcloud integration** -- Storage quota, server info and the latest modified files
 - **Gitea / Forgejo integration** -- Recently updated repositories and the open issues and pull requests, with their totals
-- **LSS (llama.cpp) integration** -- Loaded model and state, VRAM and RAM used by llama.cpp, start / stop / restart and a settings menu (model, context, KV cache, MoE, vision, MTP, n-gram) for admins; each part can be turned off and hides on small tiles
+- **LSS (llama.cpp) integration** -- Loaded model and state, VRAM and RAM used by llama.cpp, activity gauges (generation speed, context used, tokens generated / read), start / stop / restart and a settings menu (model, context, KV cache, MoE, vision, MTP, n-gram) for admins; the tile shows more as it grows (2×2, 3×3, 4×4) and each part can be turned off
 - **Integrations system** -- Extensible integration framework for connecting external services (Uptime Kuma, Docker, AdGuard Home, Radarr, Sonarr, Lidarr, Jellyfin, Jellyseerr/Overseerr, qBittorrent, Spoolman, Elegoo CC2, Stacker, PsiTransfer, Jenkins, Proxmox VE, Portainer, Immich, Nextcloud, Gitea/Forgejo, Deezer to Navidrome, LSS)
 - **Export & Import** -- Backup and restore your dashboard configuration selectively (services, layout, settings, integrations)
 - **Version check** -- Automatic Docker Hub update check with visual notification
@@ -213,7 +213,7 @@ Both group types have a **Content** option in their edit dialog: *Fixed size* (d
 | **Immich** | Photo, video and storage counts (the whole server with an admin key, else the key owner's library) and a grid of the latest photos linking to Immich; options: show the counts, number of photos (0 hides them). Refreshed every 5 min |
 | **Nextcloud** | Storage used and quota, server info (version, active users, files, free space; needs a Nextcloud admin and the Monitoring app) and the latest modified files linking to Nextcloud; options: show the quota, show server info, number of files. Refreshed every 2 min |
 | **Gitea / Forgejo** | Recently updated repositories (private ones marked, open issues + PRs per repository) and the open issues and pull requests of the repositories the token reads, last updated first, with the totals; links open Gitea |
-| **LSS (llama.cpp)** | Model and state (loaded, loading, not loaded), VRAM and RAM used by llama.cpp out of the total, a settings summary, Start / Restart / Stop (stop asks first) and a ⋮ menu to change the model and settings (admins). Sections can be turned off; the buttons and menu need a 3-column tile, the bars 2 rows, the summary 3 rows |
+| **LSS (llama.cpp)** | Grows with the tile (the smaller side counts): 1 row the model and state; 2×2 adds the VRAM and RAM used by llama.cpp out of the total; 3×3 a settings summary, Start / Restart / Stop (stop asks first) and a ⋮ menu to change the model and settings (admins); 4×4 three gauges: generation speed (tok/s, live while answering), context used / available, tokens generated over tokens read since the server started. Every section can be turned off. Needs llama-server started with `--metrics` (the LSS container does it) for the token totals |
 
 #### Sonarr release languages (animes)
 

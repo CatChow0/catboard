@@ -1,8 +1,10 @@
 <script lang="ts">
-	// LSS: a llama.cpp server container. Model and state, VRAM / RAM used by
-	// llama.cpp, start / stop / restart and a settings menu (admins). Each part
-	// can be turned off in the widget settings and only shows when the tile is
-	// big enough for it. Every 10 s, every 3 s while the model loads.
+	// LSS: a llama.cpp server container. The tile grows with its size (the
+	// smaller side counts): 1 row the model and state, 2×2 adds VRAM / RAM,
+	// 3×3 the settings summary, start / stop / restart and the settings menu
+	// (admins), 4×4 the activity gauges (speed, context, tokens). Each part can
+	// also be turned off in the widget settings. Every 10 s, every 3 s while the
+	// model loads or answers.
 	import { t, errorText } from '$lib/i18n';
 	import type { LssConfig, LssData, LssOption, LssSetting, LssSettingId } from '$lib/types';
 	import EditButtons from './widget/EditButtons.svelte';
@@ -13,7 +15,7 @@
 	import { currentUser } from '$lib/stores/dashboard';
 	import { pollJson } from '$lib/utils/pollJson.svelte';
 
-	let { config, colSpan = 4, rowSpan = 3, ondelete, itemid }: {
+	let { config, colSpan = 4, rowSpan = 4, ondelete, itemid }: {
 		config?: LssConfig;
 		colSpan?: number;
 		rowSpan?: number;
@@ -21,17 +23,19 @@
 		itemid: string;
 	} = $props();
 
-	const poll = pollJson<LssData>(() => '/api/integrations/lss/status', (d) => (d?.state === 'loading' ? 3000 : 10000));
+	const poll = pollJson<LssData>(() => '/api/integrations/lss/status', (d) => (d?.state === 'loading' || d?.activity?.generating ? 3000 : 10000));
 	const data = $derived(poll.data);
 	const isAdmin = $derived($currentUser?.role === 'admin' || $currentUser?.role === 'mini-admin');
 	const on = (k: keyof NonNullable<LssConfig['sections']>) => config?.sections?.[k] !== false;
-	// Checked in the settings and enough room in the tile (80 px cells).
+	// Checked in the settings and enough room: 2×2, 3×3, 4×4 (80 px cells).
+	const size = $derived(Math.min(colSpan, rowSpan));
 	const show = $derived({
 		status: on('status'),
-		memory: on('memory') && rowSpan >= 2,
-		details: on('details') && rowSpan >= 3,
-		actions: on('actions') && isAdmin && rowSpan >= 2 && colSpan >= 3,
-		menu: on('menu') && isAdmin && colSpan >= 3
+		memory: on('memory') && size >= 2,
+		details: on('details') && size >= 3,
+		actions: on('actions') && isAdmin && size >= 3,
+		menu: on('menu') && isAdmin && size >= 3,
+		activity: on('activity') && size >= 4
 	});
 
 	let showEdit = $state(false);
@@ -82,6 +86,13 @@
 	}
 
 	const gb = (mib: number) => (mib / 1024).toFixed(1);
+	/** 834, 12.4K, 128K, 1.3M (contexts count in 1024s, token totals in 1000s). */
+	function short(n: number, base = 1000): string {
+		if (n < 1000) return String(Math.round(n));
+		if (n < 100 * base) return `${(n / base).toFixed(1).replace(/\.0$/, '')}K`;
+		if (n < base * base) return `${Math.round(n / base)}K`;
+		return `${(n / base / base).toFixed(1).replace(/\.0$/, '')}M`;
+	}
 
 	function optLabel(id: LssSettingId, o: LssOption): string {
 		if (id === 'moe') {
@@ -138,6 +149,43 @@
 		if (m) list.push({ key: 'lss.ram', used: m.ramUsedMiB, total: m.ramTotalMiB });
 		return list;
 	});
+
+	// Speed gauge scale: the best speed seen on this page, at least 30 tok/s.
+	let maxSpeed = $state(30);
+	$effect(() => {
+		const v = data?.activity?.tokensPerSecond;
+		if (v && v > maxSpeed) maxSpeed = v;
+	});
+
+	const gauges = $derived.by(() => {
+		const a = data?.activity;
+		const gen = a?.generatedTotal, read = a?.readTotal;
+		const speed = a?.tokensPerSecond;
+		return [
+			{
+				key: 'speed', label: $t('lss.act.speed'), title: $t('lss.act.speedTitle'), live: !!a?.generating,
+				pct: speed != null ? speed / maxSpeed : 0,
+				top: speed != null ? $t('lss.act.tokSec', { n: Math.round(speed) }) : '—', bottom: null as string | null
+			},
+			{
+				key: 'ctx', label: $t('lss.act.ctx'), live: false,
+				title: a ? $t('lss.act.ctxTitle', { used: a.ctxUsed, total: a.ctxTotal }) : '',
+				pct: a && a.ctxTotal ? a.ctxUsed / a.ctxTotal : 0,
+				top: a ? `${Math.round((a.ctxUsed / a.ctxTotal) * 100)}%` : '—',
+				bottom: a ? `${short(a.ctxUsed, 1024)}/${short(a.ctxTotal, 1024)}` : null
+			},
+			{
+				key: 'tokens', label: $t('lss.act.tokens'), live: false, fraction: true,
+				title: gen != null && read != null ? $t('lss.act.tokensTitle', { generated: gen, read }) : '',
+				pct: gen != null && read != null && gen + read > 0 ? gen / (gen + read) : 0,
+				top: gen != null ? short(gen) : '—', bottom: read != null ? short(read) : null
+			}
+		];
+	});
+
+	// Ring open by 1/8 at the bottom: 315° of a circle of radius 42.
+	const CIRC = 2 * Math.PI * 42;
+	const ARC = (CIRC * 7) / 8;
 </script>
 
 <div class="lss-tile">
@@ -181,6 +229,27 @@
 				<div class="lss-details">
 					{#each details as s (s.id)}
 						<span class="lss-chip" title={$t(`lss.set.${s.id}`)}><b>{$t(`lss.set.${s.id}`)}</b> {currentLabel(s)}</span>
+					{/each}
+				</div>
+			{/if}
+
+			{#if show.activity}
+				<div class="lss-gauges">
+					{#each gauges as g (g.key)}
+						{@const pct = Math.max(0, Math.min(1, g.pct))}
+						<div class="lss-gauge {g.key}" class:live={g.live} title={g.title}>
+							<div class="lss-ring">
+								<svg viewBox="0 0 100 100" aria-hidden="true">
+									<circle class="track" cx="50" cy="50" r="42" stroke-dasharray="{ARC} {CIRC}" transform="rotate(112.5 50 50)" />
+									<circle class="value" cx="50" cy="50" r="42" stroke-dasharray="{ARC * pct} {CIRC}" transform="rotate(112.5 50 50)" />
+								</svg>
+								<div class="lss-ring-text" class:fraction={g.fraction}>
+									<span class="top">{g.top}</span>
+									{#if g.bottom}<span class="bottom">{g.bottom}</span>{/if}
+								</div>
+							</div>
+							<span class="lss-gauge-label">{g.label}</span>
+						</div>
 					{/each}
 				</div>
 			{/if}
@@ -442,5 +511,112 @@
 	.lss-actions button:disabled {
 		opacity: 0.5;
 		cursor: progress;
+	}
+
+	.lss-gauges {
+		flex: 1 1 auto;
+		min-height: 0;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: center;
+		gap: 10px;
+	}
+
+	.lss-gauge {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+		height: 100%;
+		justify-content: center;
+	}
+
+	.lss-ring {
+		position: relative;
+		width: 100%;
+		max-width: 130px;
+		max-height: 100%;
+		aspect-ratio: 1;
+		min-height: 0;
+	}
+
+	.lss-ring svg {
+		width: 100%;
+		height: 100%;
+		display: block;
+	}
+
+	.lss-ring circle {
+		fill: none;
+		stroke-width: 7;
+		stroke-linecap: round;
+	}
+
+	.lss-ring .track {
+		stroke: color-mix(in srgb, var(--text-muted) 18%, transparent);
+	}
+
+	.lss-ring .value {
+		stroke: var(--accent);
+		transition: stroke-dasharray 0.6s ease;
+	}
+
+	.ctx .lss-ring .value {
+		stroke: var(--success, #22c55e);
+	}
+
+	.tokens .lss-ring .value {
+		stroke: var(--warning, #f59e0b);
+	}
+
+	.live .lss-ring .value {
+		animation: lss-pulse 1.2s ease-in-out infinite;
+	}
+
+	.lss-ring-text {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		line-height: 1.15;
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+	}
+
+	.lss-ring-text .top {
+		font-size: 0.95rem;
+		font-weight: 700;
+		color: var(--text-primary);
+		white-space: nowrap;
+	}
+
+	.lss-ring-text .bottom {
+		font-size: 0.66rem;
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+
+	.lss-ring-text.fraction .top {
+		padding: 0 4px 2px;
+		border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 50%, transparent);
+	}
+
+	.lss-ring-text.fraction .bottom {
+		padding-top: 2px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--text-secondary);
+	}
+
+	.lss-gauge-label {
+		font-size: 0.68rem;
+		color: var(--text-muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		max-width: 100%;
 	}
 </style>

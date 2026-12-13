@@ -356,13 +356,15 @@ describe('lss', () => {
 		kvTypes: [{ name: 'f16', suggestedCtx: '48K' }, { name: 'q8_0', suggestedCtx: '96K' }],
 		moe: { available: true, mode: 'n', value: 3, autoText: 'x', allVramGB: 5, allFits: true, presets: [{ n: 3, vramGB: 4, fits: true }], cache: [{ mib: 1024, vramGB: 5.5, fits: false }] },
 		engram: { available: false }, vision: { available: true, enabled: true, sizeGB: 0.8 }, mtp: { available: true, depth: 0 },
-		memory: { ramUsedMiB: 2048, ramTotalMiB: 32768, vramUsedMiB: 5000, vramTotalMiB: 6144 }
+		memory: { ramUsedMiB: 2048, ramTotalMiB: 32768, vramUsedMiB: 5000, vramTotalMiB: 6144 },
+		activity: { generating: true, tokensPerSecond: 21.4, ctxUsed: 900, ctxTotal: 131072, generatedTotal: 300, readTotal: 35 }
 	};
 
 	it('maps the state, memory and settings the widget offers', async () => {
 		const { calls } = fakeFetch([['/api/status', () => json(raw)]]);
 		const data = await lssStatus(conn);
 		expect(data).toMatchObject({ state: 'loaded', model: 'Qwen', memory: { ramUsedMiB: 2048, vramTotalMiB: 6144 } });
+		expect(data.activity).toEqual({ generating: true, tokensPerSecond: 21.4, ctxUsed: 900, ctxTotal: 131072, generatedTotal: 300, readTotal: 35 });
 		expect(data.settings.map((s) => [s.id, s.current])).toEqual([['model', '/models/q.gguf'], ['ctx', '65536'], ['kv', 'q8_0'], ['moe', 'n:3'], ['vision', 'on'], ['mtp', 'off'], ['ngram', 'off']]);
 		expect(data.settings.find((s) => s.id === 'moe')!.options.map((o) => o.value)).toEqual(['auto', 'all', 'cache:1024', 'n:3']);
 		expect(calls[0]).toMatchObject({ url: 'http://lss:8082/api/status', headers: { authorization: 'Bearer tok' } });
@@ -372,7 +374,9 @@ describe('lss', () => {
 		fakeFetch([['/api/status', () => json({ ...raw, ready: false })]]);
 		expect((await lssStatus(conn)).state).toBe('loading');
 		fakeFetch([['/api/status', () => json({ ...raw, pid: null })]]);
-		expect(await lssStatus(conn)).toMatchObject({ state: 'stopped', memory: null });
+		expect(await lssStatus(conn)).toMatchObject({ state: 'stopped', memory: null, activity: null });
+		fakeFetch([['/api/status', () => json({ ...raw, activity: { ...raw.activity, tokensPerSecond: null, generatedTotal: null } })]]);
+		expect((await lssStatus(conn)).activity).toMatchObject({ tokensPerSecond: null, generatedTotal: null, readTotal: 35 });
 	});
 
 	it('sends each setting to the right LSS route, only offered values', async () => {

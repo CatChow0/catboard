@@ -3,7 +3,7 @@
 	import type { LssSections } from '$lib/types';
 
 	let { config = $bindable() }: { config: { sections: LssSections } } = $props();
-	const keys: (keyof LssSections)[] = ['status', 'memory', 'details', 'actions', 'menu'];
+	const keys: (keyof LssSections)[] = ['status', 'memory', 'details', 'actions', 'menu', 'activity'];
 </script>
 
 <div class="field">

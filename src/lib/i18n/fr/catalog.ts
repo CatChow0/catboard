@@ -131,7 +131,7 @@ export const catalog = {
 	'widgetDef.gitea.desc': 'Dépôts récents, issues et pull requests ouvertes',
 	'integ.lss.desc': 'État, mémoire et pilotage d\'un conteneur serveur llama.cpp',
 	'integ.lss.help': 'Le LSS_API_TOKEN du conteneur (docker/.env). Les admins peuvent démarrer, arrêter et régler le serveur depuis le widget.',
-	'widgetDef.lss.desc': 'Modèle chargé, VRAM et RAM utilisées, démarrer / arrêter et réglages',
+	'widgetDef.lss.desc': 'Modèle chargé, mémoire, jauges de vitesse et de contexte, démarrer / arrêter et réglages',
 	'integ.deezer.desc': 'Sorties récentes de tes artistes Deezer favoris, dans le calendrier et les nouvelles sorties',
 	'integ.deezer.help': "Le feed vient des artistes favoris du compte Deezer connecté dans l'app. Après l'enregistrement, copie l'URL du webhook ci-dessous dans l'app : elle prévient CatBoard quand le feed ou la bibliothèque change, et CatBoard arrête de demander de lui-même. Les artistes masqués restent exclus.",
 } satisfies Partial<Dict>;

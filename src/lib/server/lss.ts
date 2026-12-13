@@ -4,7 +4,7 @@
 import { getIntegrations } from '$lib/server/config';
 import { normalizeUrl } from '$lib/server/arr';
 import { AppError } from '$lib/server/api-error';
-import type { LssData, LssMemory, LssOption, LssSetting, LssSettingId } from '$lib/types';
+import type { LssActivity, LssData, LssMemory, LssOption, LssSetting, LssSettingId } from '$lib/types';
 
 // Status runs the lss command twice in the container: allow a slow answer.
 const TIMEOUT_MS = 15_000;
@@ -48,6 +48,18 @@ function memoryOf(m: Raw | null | undefined): LssMemory | null {
 	return { ramUsedMiB: num(m.ramUsedMiB) ?? 0, ramTotalMiB: m.ramTotalMiB, vramUsedMiB: num(m.vramUsedMiB) ?? null, vramTotalMiB: num(m.vramTotalMiB) ?? null };
 }
 
+function activityOf(a: Raw | null | undefined): LssActivity | null {
+	if (!a || typeof a !== 'object' || !num(a.ctxTotal)) return null;
+	return {
+		generating: !!a.generating,
+		tokensPerSecond: num(a.tokensPerSecond) ?? null,
+		ctxUsed: num(a.ctxUsed) ?? 0,
+		ctxTotal: a.ctxTotal,
+		generatedTotal: num(a.generatedTotal) ?? null,
+		readTotal: num(a.readTotal) ?? null
+	};
+}
+
 /** The settings the tray and the phone app offer, from `lss --tray-json` (+ ready, memory). */
 export function toData(s: Raw): LssData {
 	const settings: LssSetting[] = [];
@@ -79,6 +91,7 @@ export function toData(s: Raw): LssData {
 		state: s.pid ? (s.ready ? 'loaded' : 'loading') : 'stopped',
 		model: str(s.modelName),
 		memory: s.pid ? memoryOf(s.memory) : null,
+		activity: s.pid && s.ready ? activityOf(s.activity) : null,
 		settings
 	};
 }
