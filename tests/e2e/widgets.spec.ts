@@ -171,3 +171,14 @@ test('LSS: the tile grows with its size, 2×2 to 4×4', async ({ page }) => {
 	await expect(s4.locator('.lss-gauge.tokens .bottom')).toHaveText('1.3M');
 	await s4.screenshot({ path: 'test-results/lss-4x4.png' });
 });
+
+test('LSS: on a wide, short tile the gauges stay above the buttons', async ({ page }) => {
+	await setDashboard(page, [tile('w', 'lss', 0, 0, 7, 4)]);
+	await page.goto('/');
+	const w = page.locator('.cb-item-lss');
+	await expect(w.locator('.lss-gauge')).toHaveCount(3);
+	const rings = await w.locator('.lss-ring').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
+	const actionsTop = (await w.locator('.lss-actions').boundingBox())!.y;
+	for (const bottom of rings) expect(bottom).toBeLessThanOrEqual(actionsTop);
+	await w.screenshot({ path: 'test-results/lss-7x4.png' });
+});

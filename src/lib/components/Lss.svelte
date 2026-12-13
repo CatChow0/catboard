@@ -513,12 +513,14 @@
 		cursor: progress;
 	}
 
+	/* The rings take the height left between the summary and the buttons
+	   (never more than their column is wide), so wide, short tiles fit too. */
 	.lss-gauges {
-		flex: 1 1 auto;
+		flex: 1 1 0;
 		min-height: 0;
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		align-items: center;
+		grid-template-rows: minmax(0, 1fr);
 		gap: 10px;
 	}
 
@@ -528,17 +530,15 @@
 		align-items: center;
 		gap: 4px;
 		min-width: 0;
-		height: 100%;
-		justify-content: center;
+		min-height: 0;
 	}
 
 	.lss-ring {
 		position: relative;
-		width: 100%;
-		max-width: 130px;
-		max-height: 100%;
-		aspect-ratio: 1;
+		flex: 1 1 0;
 		min-height: 0;
+		aspect-ratio: 1;
+		max-width: 100%;
 	}
 
 	.lss-ring svg {
