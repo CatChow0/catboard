@@ -150,6 +150,12 @@
 		return list;
 	});
 
+	// Wide, short tiles (cells are often wider than tall): bars side by side and
+	// the buttons as icons in the header, so the gauges get the height.
+	let tileW = $state(0);
+	let tileH = $state(0);
+	const wide = $derived(show.activity && tileW > tileH * 1.8);
+
 	// Speed gauge scale: the best speed seen on this page, at least 30 tok/s.
 	let maxSpeed = $state(30);
 	$effect(() => {
@@ -163,20 +169,20 @@
 		const speed = a?.tokensPerSecond;
 		return [
 			{
-				key: 'speed', label: $t('lss.act.speed'), title: $t('lss.act.speedTitle'), live: !!a?.generating,
+				key: 'speed', label: $t('lss.act.speed'), title: `${$t('lss.act.speed')} — ${$t('lss.act.speedTitle')}`, live: !!a?.generating,
 				pct: speed != null ? speed / maxSpeed : 0,
 				top: speed != null ? $t('lss.act.tokSec', { n: Math.round(speed) }) : '—', bottom: null as string | null
 			},
 			{
 				key: 'ctx', label: $t('lss.act.ctx'), live: false,
-				title: a ? $t('lss.act.ctxTitle', { used: a.ctxUsed, total: a.ctxTotal }) : '',
+				title: `${$t('lss.act.ctx')} — ${a ? $t('lss.act.ctxTitle', { used: a.ctxUsed, total: a.ctxTotal }) : '—'}`,
 				pct: a && a.ctxTotal ? a.ctxUsed / a.ctxTotal : 0,
 				top: a ? `${Math.round((a.ctxUsed / a.ctxTotal) * 100)}%` : '—',
 				bottom: a ? `${short(a.ctxUsed, 1024)}/${short(a.ctxTotal, 1024)}` : null
 			},
 			{
 				key: 'tokens', label: $t('lss.act.tokens'), live: false, fraction: true,
-				title: gen != null && read != null ? $t('lss.act.tokensTitle', { generated: gen, read }) : '',
+				title: `${$t('lss.act.tokens')} — ${gen != null && read != null ? $t('lss.act.tokensTitle', { generated: gen, read }) : '—'}`,
 				pct: gen != null && read != null && gen + read > 0 ? gen / (gen + read) : 0,
 				top: gen != null ? short(gen) : '—', bottom: read != null ? short(read) : null
 			}
@@ -188,8 +194,8 @@
 	const ARC = (CIRC * 7) / 8;
 </script>
 
-<div class="lss-tile">
-	<div class="lss-inner">
+<div class="lss-tile" bind:clientWidth={tileW} bind:clientHeight={tileH}>
+	<div class="lss-inner" class:wide>
 		<div class="lss-head">
 			<span class="lss-icon"><Glyph name="cpu" size={16} /></span>
 			{#if show.status && data}
@@ -198,11 +204,27 @@
 			{:else}
 				<span class="lss-title">LSS</span>
 			{/if}
-			{#if show.menu && data}
-				<button class="lss-menu-btn" onclick={openMenu} onpointerdown={(e) => e.stopPropagation()} disabled={busy} title={$t('lss.menu')} aria-label={$t('lss.menu')}>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-				</button>
-			{/if}
+			<span class="lss-head-btns">
+				{#if wide && show.actions && data}
+					{#if data.state === 'stopped'}
+						<button class="lss-icon-btn start" onclick={() => act('start')} onpointerdown={(e) => e.stopPropagation()} disabled={busy} title={$t('lss.start')} aria-label={$t('lss.start')}>
+							<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
+						</button>
+					{:else}
+						<button class="lss-icon-btn" class:primary={restartNeeded} onclick={() => act('restart')} onpointerdown={(e) => e.stopPropagation()} disabled={busy} title={$t('lss.restart')} aria-label={$t('lss.restart')}>
+							<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+						</button>
+						<button class="lss-icon-btn stop" onclick={() => (confirmStop = true)} onpointerdown={(e) => e.stopPropagation()} disabled={busy} title={$t('lss.stop')} aria-label={$t('lss.stop')}>
+							<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
+						</button>
+					{/if}
+				{/if}
+				{#if show.menu && data}
+					<button class="lss-icon-btn lss-menu-btn" onclick={openMenu} onpointerdown={(e) => e.stopPropagation()} disabled={busy} title={$t('lss.menu')} aria-label={$t('lss.menu')}>
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+					</button>
+				{/if}
+			</span>
 		</div>
 
 		{#if !data}
@@ -226,7 +248,7 @@
 			{/if}
 
 			{#if show.details && details.length}
-				<div class="lss-details">
+				<div class="lss-details" class:oneline={show.activity}>
 					{#each details as s (s.id)}
 						<span class="lss-chip" title={$t(`lss.set.${s.id}`)}><b>{$t(`lss.set.${s.id}`)}</b> {currentLabel(s)}</span>
 					{/each}
@@ -237,7 +259,7 @@
 				<div class="lss-gauges">
 					{#each gauges as g (g.key)}
 						{@const pct = Math.max(0, Math.min(1, g.pct))}
-						<div class="lss-gauge {g.key}" class:live={g.live} title={g.title}>
+						<div class="lss-gauge {g.key}" class:live={g.live} title={g.title} aria-label={g.label}>
 							<div class="lss-ring">
 								<svg viewBox="0 0 100 100" aria-hidden="true">
 									<circle class="track" cx="50" cy="50" r="42" stroke-dasharray="{ARC} {CIRC}" transform="rotate(112.5 50 50)" />
@@ -248,7 +270,6 @@
 									{#if g.bottom}<span class="bottom">{g.bottom}</span>{/if}
 								</div>
 							</div>
-							<span class="lss-gauge-label">{g.label}</span>
 						</div>
 					{/each}
 				</div>
@@ -258,7 +279,7 @@
 			{#if message}<p class="lss-msg" class:err={!message.ok}>{message.text}</p>{/if}
 			{#if poll.error}<p class="lss-status err small">{poll.error}</p>{/if}
 
-			{#if show.actions}
+			{#if show.actions && !wide}
 				<div class="lss-actions">
 					{#if data.state === 'stopped'}
 						<button class="start" onclick={() => act('start')} onpointerdown={(e) => e.stopPropagation()} disabled={busy}>{$t('lss.start')}</button>
@@ -360,28 +381,58 @@
 		}
 	}
 
-	.lss-menu-btn {
+	.lss-head-btns {
 		margin-left: auto;
+		display: flex;
+		gap: 2px;
+		flex-shrink: 0;
+	}
+
+	.lss-icon-btn {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		width: 24px;
 		height: 24px;
-		flex-shrink: 0;
 		border-radius: var(--radius-sm);
 		color: var(--text-secondary);
 		transition: background var(--transition), color var(--transition);
 	}
 
-	.lss-menu-btn:hover:not(:disabled) {
+	.lss-icon-btn:hover:not(:disabled) {
 		background: color-mix(in srgb, var(--text-muted) 18%, transparent);
 		color: var(--text-primary);
+	}
+
+	.lss-icon-btn.start:hover:not(:disabled),
+	.lss-icon-btn.primary {
+		color: var(--success, #22c55e);
+	}
+
+	.lss-icon-btn.stop:hover:not(:disabled) {
+		color: var(--danger);
+	}
+
+	.lss-icon-btn:disabled {
+		opacity: 0.4;
+		cursor: progress;
 	}
 
 	.lss-mem {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+
+	/* Wide tiles: VRAM and RAM on one line. */
+	.wide .lss-mem {
+		flex-direction: row;
+		gap: 16px;
+	}
+
+	.wide .lss-bar-row {
+		flex: 1;
+		min-width: 0;
 	}
 
 	.lss-bar-row {
@@ -513,8 +564,16 @@
 		cursor: progress;
 	}
 
+	/* One line of chips when the gauges need the height. */
+	.lss-details.oneline {
+		flex-wrap: nowrap;
+		flex-shrink: 0;
+		mask-image: linear-gradient(to right, #000 90%, transparent);
+	}
+
 	/* The rings take the height left between the summary and the buttons
-	   (never more than their column is wide), so wide, short tiles fit too. */
+	   (never more than their column is wide), so wide, short tiles fit too.
+	   Texts are sized on the ring (container units): nothing can spill out. */
 	.lss-gauges {
 		flex: 1 1 0;
 		min-height: 0;
@@ -528,17 +587,18 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 4px;
 		min-width: 0;
 		min-height: 0;
 	}
 
+	/* All the free height; width follows (square), capped by the column. */
 	.lss-ring {
 		position: relative;
 		flex: 1 1 0;
 		min-height: 0;
 		aspect-ratio: 1;
 		max-width: 100%;
+		container-type: size;
 	}
 
 	.lss-ring svg {
@@ -576,7 +636,7 @@
 
 	.lss-ring-text {
 		position: absolute;
-		inset: 0;
+		inset: 18%;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -584,17 +644,18 @@
 		line-height: 1.15;
 		font-variant-numeric: tabular-nums;
 		text-align: center;
+		overflow: hidden;
 	}
 
 	.lss-ring-text .top {
-		font-size: 0.95rem;
+		font-size: clamp(0.6rem, 15cqmin, 1.1rem);
 		font-weight: 700;
 		color: var(--text-primary);
 		white-space: nowrap;
 	}
 
 	.lss-ring-text .bottom {
-		font-size: 0.66rem;
+		font-size: clamp(0.5rem, 10cqmin, 0.72rem);
 		color: var(--text-muted);
 		white-space: nowrap;
 	}
@@ -606,17 +667,9 @@
 
 	.lss-ring-text.fraction .bottom {
 		padding-top: 2px;
-		font-size: 0.8rem;
+		font-size: clamp(0.55rem, 12cqmin, 0.85rem);
 		font-weight: 600;
 		color: var(--text-secondary);
 	}
 
-	.lss-gauge-label {
-		font-size: 0.68rem;
-		color: var(--text-muted);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		max-width: 100%;
-	}
 </style>

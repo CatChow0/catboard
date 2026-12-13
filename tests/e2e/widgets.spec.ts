@@ -172,13 +172,41 @@ test('LSS: the tile grows with its size, 2×2 to 4×4', async ({ page }) => {
 	await s4.screenshot({ path: 'test-results/lss-4x4.png' });
 });
 
-test('LSS: on a wide, short tile the gauges stay above the buttons', async ({ page }) => {
-	await setDashboard(page, [tile('w', 'lss', 0, 0, 7, 4)]);
+// The owner's dashboard: 2560 px screen, 16 columns, 62 px rows with 10 px gaps,
+// the LSS tile 4×4 inside a compact group of 16×4 — cells ~2.5× wider than tall.
+test('LSS: real dashboard size (wide cells): icons in the header, big gauges, nothing spills', async ({ page }) => {
+	await page.setViewportSize({ width: 2560, height: 1440 });
+	await setDashboard(page, [
+		{ id: 'g', type: 'group-standard', title: 'Group', col: 0, row: 0, colSpan: 16, rowSpan: 4, config: { compact: true }, children: [tile('l', 'lss', 6, 0, 4, 4)] }
+	]);
+	const layout = await (await page.request.get('/api/layout?dashboard=main')).json();
+	layout.grid = { ...layout.grid, cellSize: 61, gap: 12, breakpoints: [{ minWidth: 0, columns: 4, id: 'mobile', name: 'mobile' }, { minWidth: 800, columns: 8, id: 'tablet', name: 'tablet' }, { minWidth: 1200, columns: 16, id: 'desktop', name: 'pc' }] };
+	layout.layouts.desktop.grid = { cellSize: 62, gap: 10 };
+	expect((await page.request.put('/api/layout?dashboard=main', { data: layout })).ok()).toBe(true);
 	await page.goto('/');
 	const w = page.locator('.cb-item-lss');
 	await expect(w.locator('.lss-gauge')).toHaveCount(3);
-	const rings = await w.locator('.lss-ring').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
-	const actionsTop = (await w.locator('.lss-actions').boundingBox())!.y;
-	for (const bottom of rings) expect(bottom).toBeLessThanOrEqual(actionsTop);
-	await w.screenshot({ path: 'test-results/lss-7x4.png' });
+	const box = (await w.boundingBox())!;
+	expect(box.width / box.height).toBeGreaterThan(1.8);
+	// Buttons as icons in the header, no row of buttons under the gauges.
+	await expect(w.locator('.lss-head').getByRole('button', { name: 'Restart' })).toBeVisible();
+	await expect(w.locator('.lss-head').getByRole('button', { name: 'Stop' })).toBeVisible();
+	await expect(w.locator('.lss-actions')).toHaveCount(0);
+	const rings = await w.locator('.lss-ring').evaluateAll((els, tileBottom) =>
+		els.map((r) => {
+			const b = r.getBoundingClientRect();
+			const inside = [...r.querySelectorAll('.top, .bottom')].every((t) => {
+				const x = t.getBoundingClientRect();
+				return t.scrollWidth <= Math.ceil(x.width) + 1 && x.left >= b.left - 1 && x.right <= b.right + 1;
+			});
+			return { size: Math.round(b.height), inside, below: b.bottom <= tileBottom };
+		}), box.y + box.height);
+	for (const r of rings) {
+		expect(r.inside).toBe(true);
+		expect(r.below).toBe(true);
+		expect(r.size).toBeGreaterThanOrEqual(130);
+	}
+	// The name of a gauge is its tooltip.
+	await expect(w.locator('.lss-gauge.ctx')).toHaveAttribute('title', /^Context — /);
+	await w.screenshot({ path: 'test-results/lss-real-dashboard.png' });
 });
